@@ -4,7 +4,7 @@ import { buildPlan, cleanAnlass, splitName } from './naming.js';
 import { makeZip, ZIP_LIMIT } from './zip.js';
 import { freshCopy } from './appleid.js';
 
-const APP_VERSION = '1.3.0'; // zusammen mit VERSION in sw.js erhöhen
+const APP_VERSION = '1.3.1'; // zusammen mit VERSION in sw.js erhöhen
 
 const $ = s => document.querySelector(s);
 const p2 = n => String(n).padStart(2, '0');
