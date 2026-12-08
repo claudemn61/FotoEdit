@@ -1,5 +1,5 @@
 // FotoEdit Service Worker – App offline verfügbar machen.
-const VERSION = '1.2.1'; // zusammen mit APP_VERSION in app.js erhöhen
+const VERSION = '1.3.0'; // zusammen mit APP_VERSION in app.js erhöhen
 const CACHE = 'fotoedit-' + VERSION;
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'exif.js', 'naming.js', 'zip.js', 'appleid.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];

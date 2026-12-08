@@ -4,7 +4,7 @@ import { buildPlan, cleanAnlass, splitName } from './naming.js';
 import { makeZip, ZIP_LIMIT } from './zip.js';
 import { freshCopy } from './appleid.js';
 
-const APP_VERSION = '1.2.1'; // zusammen mit VERSION in sw.js erhöhen
+const APP_VERSION = '1.3.0'; // zusammen mit VERSION in sw.js erhöhen
 
 const $ = s => document.querySelector(s);
 const p2 = n => String(n).padStart(2, '0');
@@ -138,7 +138,9 @@ function renderBatches() {
   prepared.clear(); // Namen könnten sich geändert haben
   $('#dirWrap').hidden = !canDir;
   $('#machint').hidden = canDir || !isMac;
-  $('#shareWrap').hidden = canDir || isMac;
+  $('#shareWrap').hidden = canDir;
+  $('#shareHint').hidden = isMac;
+  $('#macShareHint').hidden = !isMac;
   $('#noshare').hidden = canShare;
   const box = $('#batches');
   box.innerHTML = '';
