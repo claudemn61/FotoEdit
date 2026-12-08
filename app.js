@@ -2,8 +2,9 @@
 import { readCaptureDate } from './exif.js';
 import { buildPlan, cleanAnlass, splitName } from './naming.js';
 import { makeZip, ZIP_LIMIT } from './zip.js';
+import { freshCopy } from './appleid.js';
 
-const APP_VERSION = '1.1.0'; // zusammen mit VERSION in sw.js erhöhen
+const APP_VERSION = '1.2.0'; // zusammen mit VERSION in sw.js erhöhen
 
 const $ = s => document.querySelector(s);
 const p2 = n => String(n).padStart(2, '0');
@@ -62,6 +63,7 @@ async function onPick(fileList) {
   const files = [...fileList];
   if (!files.length) return;
   items = files.map(f => ({ file: f, name: f.name, date: null }));
+  prepared.clear();
   savedBatches = new Set();
   tripTouched = false;
   $('#status').textContent = `Lese Aufnahmedaten … 0 / ${items.length}`;
@@ -133,6 +135,7 @@ function renderBatches() {
   const size = +$('#batch').value;
   const rows = plan.rows;
   const canShare = !!(navigator.canShare && navigator.share);
+  prepared.clear(); // Namen könnten sich geändert haben
   $('#dirWrap').hidden = !canDir;
   $('#machint').hidden = canDir || !isMac;
   $('#shareWrap').hidden = canDir || isMac;
@@ -156,7 +159,7 @@ function renderBatches() {
 function renamed(r) {
   const f = items[r.idx].file;
   const ext = splitName(r.newName)[1].toLowerCase();
-  return new File([f], r.newName, { type: f.type || MIME[ext] || 'application/octet-stream', lastModified: f.lastModified });
+  return freshCopy(f, r.newName, f.type || MIME[ext] || 'application/octet-stream');
 }
 
 function remember(lastNum) {
@@ -169,8 +172,21 @@ function remember(lastNum) {
   fillTripList();
 }
 
+const prepared = new Map(); // Paket → fertige Dateien (Safari verlangt für share() einen frischen Tipp)
+
 async function shareBatch(part, key, btn) {
-  const files = part.map(renamed);
+  let files = prepared.get(key);
+  if (!files) {
+    btn.disabled = true;
+    const t0 = performance.now();
+    files = await Promise.all(part.map(renamed));
+    btn.disabled = false;
+    prepared.set(key, files);
+    if (performance.now() - t0 > 800) { // Tipp ist verbraucht → nochmals tippen lassen
+      btn.textContent = 'Bereit – nochmals tippen: ' + btn.textContent.replace(/^Bereit – nochmals tippen: /, '');
+      return;
+    }
+  }
   if (navigator.canShare && !navigator.canShare({ files })) {
     alert('Diese Dateien kann der Browser nicht teilen. Bitte „Als ZIP laden“ verwenden.');
     return;
@@ -183,7 +199,8 @@ async function shareBatch(part, key, btn) {
     btn.classList.remove('primary'); btn.classList.add('done');
     btn.textContent += ' ✓';
   } catch (e) {
-    if (e.name !== 'AbortError') alert('Teilen fehlgeschlagen: ' + e.message + '\nTipp: kleinere Pakete wählen.');
+    if (e.name === 'NotAllowedError') btn.textContent = 'Bereit – nochmals tippen: ' + btn.textContent.replace(/^Bereit – nochmals tippen: /, '');
+    else if (e.name !== 'AbortError') alert('Teilen fehlgeschlagen: ' + e.message + '\nTipp: kleinere Pakete wählen.');
   } finally {
     btn.disabled = false;
   }
@@ -194,7 +211,8 @@ async function saveToDir() {
   try {
     dir = await window.showDirectoryPicker({ id: 'fotoedit-ziel', mode: 'readwrite', startIn: 'desktop' });
   } catch (e) {
-    if (e.name !== 'AbortError') alert('Ordner konnte nicht geöffnet werden: ' + e.message);
+    if (e.name === 'NotAllowedError') btn.textContent = 'Bereit – nochmals tippen: ' + btn.textContent.replace(/^Bereit – nochmals tippen: /, '');
+    else if (e.name !== 'AbortError') alert('Ordner konnte nicht geöffnet werden: ' + e.message);
     return;
   }
   const rows = plan.rows;
@@ -212,7 +230,7 @@ async function saveToDir() {
       try {
         const fh = await dir.getFileHandle(r.newName, { create: true });
         const w = await fh.createWritable();
-        await items[r.idx].file.stream().pipeTo(w); // schliesst w; bei Fehler wird abgebrochen
+        await (await renamed(r)).stream().pipeTo(w); // schliesst w; bei Fehler wird abgebrochen
         written++;
         lastNum = Math.max(lastNum, r.num);
       } catch (e) {
@@ -240,7 +258,9 @@ async function downloadZip() {
   const btn = $('#zip');
   btn.disabled = true;
   try {
-    const blob = await makeZip(plan.rows.map(r => ({ name: r.newName, file: items[r.idx].file, date: r.date })),
+    const entries = [];
+    for (const r of plan.rows) entries.push({ name: r.newName, file: await renamed(r), date: r.date });
+    const blob = await makeZip(entries,
       (d, t) => { $('#zipstatus').textContent = `ZIP wird erstellt … ${Math.round(d / t * 100)} %`; });
     const o = readOpts();
     const a = document.createElement('a');
@@ -258,7 +278,7 @@ async function downloadZip() {
 }
 
 function reset() {
-  items = []; plan = null; savedBatches = new Set();
+  items = []; plan = null; savedBatches = new Set(); prepared.clear();
   $('#pick').value = '';
   $('#status').textContent = '';
   $('#zipstatus').textContent = '';
@@ -278,7 +298,7 @@ $('#anlass').addEventListener('input', render);
 for (const id of ['#start', '#lowerExt']) $(id).addEventListener('input', render);
 $('#tripDate').addEventListener('change', () => { tripTouched = !!$('#tripDate').value; render(); });
 document.querySelectorAll('input[type=radio]').forEach(el => el.addEventListener('change', render));
-$('#batch').addEventListener('change', () => { savedBatches = new Set(); render(); });
+$('#batch').addEventListener('change', () => { savedBatches = new Set(); prepared.clear(); render(); });
 $('#zip').addEventListener('click', downloadZip);
 $('#toDir').addEventListener('click', saveToDir);
 $('#reset').addEventListener('click', reset);
