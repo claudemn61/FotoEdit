@@ -8,7 +8,8 @@ Die Dateien auf der Karte bleiben unverändert. Alles läuft lokal im Browser, n
 - RAW+JPEG und Live Photos (gleicher Name, andere Endung) erhalten dieselbe Nummer.
 - Datum: Reisebeginn (für alle gleich) oder Aufnahmetag jedes Fotos.
 - Merkt sich pro Anlass den Reisebeginn und die nächste freie Nummer.
-- Sichern in Paketen über das Teilen-Menü, oder als ZIP (ohne Kompression, max. 4 GB).
+- Sichern direkt in einen gewählten Ordner (Chrome/Edge, z. B. am Mac; überschreibt nie), in Paketen über das
+  Teilen-Menü (iPhone/iPad), oder als ZIP (ohne Kompression, max. 4 GB). Safari am Mac kann keinen Ordner wählen.
 
 Version: `APP_VERSION` in `app.js` und `VERSION` in `sw.js` immer gemeinsam erhöhen.
 

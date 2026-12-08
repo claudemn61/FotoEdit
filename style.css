@@ -63,6 +63,7 @@ td.new { font-weight: 600; word-break: break-all; }
 td.old { color: var(--muted); word-break: break-all; }
 td.date { white-space: nowrap; color: var(--muted); }
 .warn { color: var(--warn); }
+.ok { color: var(--ok); }
 .inline { display: flex; align-items: center; gap: .6rem; margin: .4rem 0 .8rem; }
 .inline select { width: auto; margin: 0; }
 .batches { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .8rem; }

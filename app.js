@@ -3,7 +3,7 @@ import { readCaptureDate } from './exif.js';
 import { buildPlan, cleanAnlass, splitName } from './naming.js';
 import { makeZip, ZIP_LIMIT } from './zip.js';
 
-const APP_VERSION = '1.0.0'; // zusammen mit VERSION in sw.js erhöhen
+const APP_VERSION = '1.1.0'; // zusammen mit VERSION in sw.js erhöhen
 
 const $ = s => document.querySelector(s);
 const p2 = n => String(n).padStart(2, '0');
@@ -124,10 +124,18 @@ function render() {
   storePrefs();
 }
 
+// Ordnerwahl gibt es nur, wo der Browser showDirectoryPicker kann (Chrome/Edge, nicht Safari).
+const canDir = typeof window.showDirectoryPicker === 'function';
+// Mac (nicht iPad): Das Teilen-Menü hat dort kein „In Dateien sichern“.
+const isMac = /Mac/.test(navigator.platform) && navigator.maxTouchPoints < 2;
+
 function renderBatches() {
   const size = +$('#batch').value;
   const rows = plan.rows;
   const canShare = !!(navigator.canShare && navigator.share);
+  $('#dirWrap').hidden = !canDir;
+  $('#machint').hidden = canDir || !isMac;
+  $('#shareWrap').hidden = canDir || isMac;
   $('#noshare').hidden = canShare;
   const box = $('#batches');
   box.innerHTML = '';
@@ -181,6 +189,48 @@ async function shareBatch(part, key, btn) {
   }
 }
 
+async function saveToDir() {
+  let dir;
+  try {
+    dir = await window.showDirectoryPicker({ id: 'fotoedit-ziel', mode: 'readwrite', startIn: 'desktop' });
+  } catch (e) {
+    if (e.name !== 'AbortError') alert('Ordner konnte nicht geöffnet werden: ' + e.message);
+    return;
+  }
+  const rows = plan.rows;
+  const btn = $('#toDir');
+  const st = $('#dirstatus');
+  btn.disabled = true;
+  let written = 0, skipped = [], failed = [], lastNum = 0;
+  try {
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      st.textContent = `Kopiere nach „${dir.name}“ … ${i + 1} / ${rows.length}`;
+      let exists = true;
+      try { await dir.getFileHandle(r.newName); } catch { exists = false; }
+      if (exists) { skipped.push(r.newName); continue; }
+      try {
+        const fh = await dir.getFileHandle(r.newName, { create: true });
+        const w = await fh.createWritable();
+        await items[r.idx].file.stream().pipeTo(w); // schliesst w; bei Fehler wird abgebrochen
+        written++;
+        lastNum = Math.max(lastNum, r.num);
+      } catch (e) {
+        failed.push(`${r.newName}: ${e.message}`);
+        try { await dir.removeEntry(r.newName); } catch {}
+      }
+    }
+  } finally {
+    btn.disabled = false;
+  }
+  if (lastNum) remember(lastNum);
+  let msg = `${written} Dateien nach „${dir.name}“ kopiert.`;
+  if (skipped.length) msg += ` ${skipped.length} übersprungen, weil schon vorhanden (z. B. ${skipped[0]}).`;
+  if (failed.length) msg += ` ${failed.length} fehlgeschlagen – erste: ${failed[0]}`;
+  st.innerHTML = `<span class="${failed.length ? 'warn' : 'ok'}">${esc(msg)}</span>`;
+  if (!failed.length && !skipped.length) btn.classList.replace('primary', 'done');
+}
+
 async function downloadZip() {
   const total = plan.rows.reduce((s, r) => s + items[r.idx].file.size, 0);
   if (total > ZIP_LIMIT || plan.rows.length > 65000) {
@@ -212,6 +262,8 @@ function reset() {
   $('#pick').value = '';
   $('#status').textContent = '';
   $('#zipstatus').textContent = '';
+  $('#dirstatus').textContent = '';
+  $('#toDir').classList.replace('done', 'primary');
   for (const id of ['#settings', '#preview', '#save']) $(id).hidden = true;
   window.scrollTo(0, 0);
 }
@@ -228,6 +280,7 @@ $('#tripDate').addEventListener('change', () => { tripTouched = !!$('#tripDate')
 document.querySelectorAll('input[type=radio]').forEach(el => el.addEventListener('change', render));
 $('#batch').addEventListener('change', () => { savedBatches = new Set(); render(); });
 $('#zip').addEventListener('click', downloadZip);
+$('#toDir').addEventListener('click', saveToDir);
 $('#reset').addEventListener('click', reset);
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {

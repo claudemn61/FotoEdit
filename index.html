@@ -81,6 +81,16 @@
 
   <section class="card" id="save" hidden>
     <h2><span class="step">4</span> Auf SSD sichern</h2>
+    <div id="dirWrap" hidden>
+      <button class="btn primary" id="toDir" type="button">In Ordner sichern …</button>
+      <p class="hint">Ordner auf der SSD wählen – alle Dateien werden direkt dorthin kopiert.
+        Gleichnamige Dateien im Ordner werden nie überschrieben, sondern übersprungen.</p>
+      <p class="status" id="dirstatus"></p>
+    </div>
+    <p class="hint" id="machint" hidden>Am Mac kann Safari keinen Zielordner wählen. Entweder FotoEdit in
+      <b>Google Chrome</b> öffnen (dort gibt es „In Ordner sichern“), oder unten <b>„Als ZIP laden“</b>:
+      Das ZIP landet im Download-Ordner, Safari entpackt es meist selbst – den Ordner dann auf die SSD ziehen.</p>
+    <div id="shareWrap">
     <p class="hint">Tippe auf ein Paket, wähle <b>„In Dateien sichern“</b> und dann den Ordner auf der SSD.
       Große Auswahlen in Paketen sichern, damit Safari nicht der Speicher ausgeht.</p>
     <label class="inline">Paketgröße
@@ -93,6 +103,7 @@
     </label>
     <div class="batches" id="batches"></div>
     <p class="hint" id="noshare" hidden>Dieser Browser kann Dateien nicht teilen – nutze „Als ZIP laden“.</p>
+    </div>
     <button class="btn" id="zip" type="button">Als ZIP laden</button>
     <p class="status" id="zipstatus"></p>
   </section>
